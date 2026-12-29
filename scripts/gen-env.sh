@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Creates .env from .env.example with random secrets.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [[ -f .env ]]; then
+  echo ".env existe deja, rien n'est modifie." >&2
+  exit 1
+fi
+
+admin_pass="$(openssl rand -base64 18)"
+sed -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" \
+    -e "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 32)|" \
+    -e "s|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=${admin_pass}|" \
+    .env.example > .env
+chmod 600 .env
+echo ".env cree. Admin : $(grep '^ADMIN_EMAIL=' .env | cut -d= -f2-) / ${admin_pass}"

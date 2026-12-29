@@ -1,0 +1,134 @@
+package project
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/Amar788kar/deployhub/backend/internal/httpx"
+)
+
+// Handler serves the /projects routes.
+type Handler struct{ store Store }
+
+// NewHandler returns a Handler using store.
+func NewHandler(store Store) *Handler { return &Handler{store: store} }
+
+// Routes mounts the CRUD routes on a new router.
+func (h *Handler) Routes() chi.Router {
+	r := chi.NewRouter()
+	r.Get("/", h.list)
+	r.Post("/", h.create)
+	r.Get("/{id}", h.get)
+	r.Put("/{id}", h.update)
+	r.Delete("/{id}", h.delete)
+	return r
+}
+
+func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
+	ps, err := h.store.List(r.Context())
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	if ps == nil {
+		ps = []Project{}
+	}
+	httpx.JSON(w, http.StatusOK, ps)
+}
+
+func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	p, err := h.store.Get(r.Context(), id)
+	if err != nil {
+		writeStoreErr(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, p)
+}
+
+func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
+	in, ok := readInput(w, r)
+	if !ok {
+		return
+	}
+	p, err := h.store.Create(r.Context(), in)
+	if err != nil {
+		writeStoreErr(w, r, err)
+		return
+	}
+	w.Header().Set("Location", "/projects/"+strconv.FormatInt(p.ID, 10))
+	httpx.JSON(w, http.StatusCreated, p)
+}
+
+func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	in, ok := readInput(w, r)
+	if !ok {
+		return
+	}
+	p, err := h.store.Update(r.Context(), id, in)
+	if err != nil {
+		writeStoreErr(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, p)
+}
+
+func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.store.Delete(r.Context(), id); err != nil {
+		writeStoreErr(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func readInput(w http.ResponseWriter, r *http.Request) (Input, bool) {
+	var in Input
+	if !httpx.Decode(w, r, &in) {
+		return in, false
+	}
+	in.Normalize()
+	if err := in.Validate(); err != nil {
+		var ve *httpx.ValidationError
+		if errors.As(err, &ve) {
+			httpx.Validation(w, ve)
+			return in, false
+		}
+		httpx.Internal(w, r, err)
+		return in, false
+	}
+	return in, true
+}
+
+func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id <= 0 {
+		httpx.Error(w, http.StatusNotFound, httpx.CodeNotFound, ErrNotFound.Error())
+		return 0, false
+	}
+	return id, true
+}
+
+func writeStoreErr(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, ErrNotFound):
+		httpx.Error(w, http.StatusNotFound, httpx.CodeNotFound, err.Error())
+	case errors.Is(err, ErrConflict):
+		httpx.Error(w, http.StatusConflict, httpx.CodeConflict, err.Error())
+	default:
+		httpx.Internal(w, r, err)
+	}
+}

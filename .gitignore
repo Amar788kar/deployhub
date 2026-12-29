@@ -1,0 +1,7 @@
+.env
+backend/bin/
+*.log
+.idea/
+.vscode/
+node_modules/
+dist/
