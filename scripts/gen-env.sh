@@ -13,5 +13,7 @@ sed -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" \
     -e "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 32)|" \
     -e "s|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=${admin_pass}|" \
     .env.example > .env
+gid="$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 0)"
+sed -i "s|^DOCKER_GID=.*|DOCKER_GID=${gid}|" .env
 chmod 600 .env
 echo ".env cree. Admin : $(grep '^ADMIN_EMAIL=' .env | cut -d= -f2-) / ${admin_pass}"

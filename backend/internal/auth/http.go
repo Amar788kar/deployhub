@@ -41,6 +41,21 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 	})
 }
 
+// QueryToken lets a client pass its token as ?access_token=, for browser
+// WebSockets which cannot send an Authorization header. Use it only on the
+// WebSocket route, before Middleware. The request logger never logs the query.
+func QueryToken(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") == "" {
+			if tok := r.URL.Query().Get("access_token"); tok != "" {
+				r = r.Clone(r.Context())
+				r.Header.Set("Authorization", "Bearer "+tok)
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 type loginRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`

@@ -13,6 +13,7 @@ services:
     # Local port only, for psql and `make run`. Not reachable from other machines.
     ports:
       - "127.0.0.1:5432:5432"
+    networks: [default]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -33,8 +34,41 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      DEPLOY_WORKERS: ${DEPLOY_WORKERS:-2}
+      APPS_PUBLIC_HOST: ${APPS_PUBLIC_HOST:-localhost}
+      APPS_BIND_IP: ${APPS_BIND_IP:-127.0.0.1}
+      APPS_NETWORK: deployhub-apps
+      # The API runs in a container: it reaches the apps by name on deployhub-apps.
+      PROBE_VIA_NETWORK: "true"
+      BUILD_TIMEOUT: ${BUILD_TIMEOUT:-10m}
+      HEALTH_TIMEOUT: ${HEALTH_TIMEOUT:-60s}
+      APP_MEMORY_MB: ${APP_MEMORY_MB:-512}
+      APP_CPUS: ${APP_CPUS:-1}
+      BUILD_MEMORY_MB: ${BUILD_MEMORY_MB:-2048}
+      BUILD_CPUS: ${BUILD_CPUS:-2}
     ports:
       - "127.0.0.1:8080:8080"
+    # WARNING: access to the Docker socket is root access to the host.
+    # See "Securite" in the README before changing anything here.
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    # The image runs as an unprivileged user; it only gets the socket's group.
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID in .env (stat -c %g /var/run/docker.sock)}"
+    # The socket keeps its host SELinux label: do not relabel it with :z.
+    security_opt:
+      - label=disable
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+    networks: [default, apps]
+
+networks:
+  default:
+  # Created by `make network`; the deployed apps join it.
+  apps:
+    name: deployhub-apps
+    external: true
 
 volumes:
   pgdata:

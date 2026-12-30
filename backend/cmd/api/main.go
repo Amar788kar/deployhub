@@ -1,4 +1,4 @@
-// Command api runs the DeployHub HTTP API.
+// Command api runs the DeployHub HTTP API and its deployment engine.
 package main
 
 import (
@@ -18,6 +18,7 @@ import (
 	"github.com/Amar788kar/deployhub/backend/internal/auth"
 	"github.com/Amar788kar/deployhub/backend/internal/config"
 	"github.com/Amar788kar/deployhub/backend/internal/database"
+	"github.com/Amar788kar/deployhub/backend/internal/deployment"
 	"github.com/Amar788kar/deployhub/backend/internal/httpx"
 	"github.com/Amar788kar/deployhub/backend/internal/project"
 )
@@ -60,9 +61,26 @@ func run() error {
 		slog.Info("admin account ready", "email", cfg.AdminEmail, "created", created)
 	}
 
+	docker, err := deployment.NewDockerSDK(ctx)
+	if err != nil {
+		return err
+	}
+	defer docker.Close()
+
+	projects := project.NewPGStore(pool)
+	deployments := deployment.NewPGStore(pool)
+	engine := deployment.NewEngine(engineConfig(cfg.Engine), deployments, projects,
+		docker, deployment.GitCloner{}, deployment.NewHTTPProber())
+
+	engineCtx, stopEngine := context.WithCancel(context.Background())
+	defer stopEngine()
+	if err := engine.Start(engineCtx); err != nil {
+		return err
+	}
+
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           newRouter(pool, authSvc),
+		Handler:           newRouter(pool, authSvc, projects, deployments, engine, cfg.AllowedOrigins),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -85,10 +103,34 @@ func run() error {
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return srv.Shutdown(shutdownCtx)
+	err = srv.Shutdown(shutdownCtx)
+	// In-flight deployments are marked failed; queued ones resume at the next start.
+	stopEngine()
+	engine.Wait()
+	return err
 }
 
-func newRouter(pool *pgxpool.Pool, authSvc *auth.Service) http.Handler {
+func engineConfig(c config.Engine) deployment.Config {
+	d := deployment.DefaultConfig()
+	d.Workers = c.Workers
+	d.WorkDir = c.WorkDir
+	d.PublicHost = c.PublicHost
+	d.BindIP = c.BindIP
+	d.Network = c.Network
+	d.ProbeViaNetwork = c.ProbeViaNetwork
+	d.CloneTimeout = c.CloneTimeout
+	d.BuildTimeout = c.BuildTimeout
+	d.HealthTimeout = c.HealthTimeout
+	d.MaxContextBytes = c.MaxContextMB << 20
+	d.AppMemoryBytes = c.AppMemoryMB << 20
+	d.AppNanoCPUs = int64(c.AppCPUs * 1e9)
+	d.AppPidsLimit = c.AppPidsLimit
+	d.BuildLimits = deployment.BuildLimits{MemoryBytes: c.BuildMemoryMB << 20, CPUQuota: int64(c.BuildCPUs * 100_000)}
+	return d
+}
+
+func newRouter(pool *pgxpool.Pool, authSvc *auth.Service, projects *project.PGStore,
+	deployments *deployment.PGStore, engine *deployment.Engine, origins []string) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.RealIP, httpx.Logger, httpx.Recoverer)
 	r.NotFound(httpx.NotFound)
@@ -106,10 +148,18 @@ func newRouter(pool *pgxpool.Pool, authSvc *auth.Service) http.Handler {
 
 	r.Post("/auth/login", authSvc.LoginHandler)
 
+	depHandler := deployment.NewHandler(engine, deployments, origins)
+	projHandler := project.NewHandler(projects).
+		BeforeDelete(engine.StopProject).
+		With(depHandler.ProjectRoutes)
+
 	r.Group(func(r chi.Router) {
 		r.Use(authSvc.Middleware)
-		r.Mount("/projects", project.NewHandler(project.NewPGStore(pool)).Routes())
+		r.Mount("/projects", projHandler.Routes())
+		r.Mount("/deployments", depHandler.Routes())
 	})
+	// Browsers cannot set headers on a WebSocket: the token may come in the query.
+	r.With(auth.QueryToken, authSvc.Middleware).Get("/deployments/{id}/logs/ws", depHandler.LogsWebSocket)
 	return r
 }
 

@@ -4,7 +4,7 @@ SHELL := /bin/bash
 -include .env
 export
 
-.PHONY: help env up down logs ps test vet fmt build run psql reset
+.PHONY: help env network up down logs ps test vet fmt build run psql reset
 
 help: ## Liste les commandes
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
@@ -12,7 +12,10 @@ help: ## Liste les commandes
 env: ## Cree .env avec des secrets aleatoires
 	@./scripts/gen-env.sh
 
-up: ## Demarre PostgreSQL et l'API
+network: ## Cree le reseau Docker des applications deployees
+	@docker network inspect deployhub-apps >/dev/null 2>&1 || docker network create --label io.deployhub.managed=true deployhub-apps
+
+up: network ## Demarre PostgreSQL et l'API
 	docker compose up -d --build
 
 down: ## Arrete les conteneurs (garde les donnees)
@@ -37,10 +40,10 @@ build: ## Compile le binaire dans backend/bin/api
 	cd backend && CGO_ENABLED=0 go build -o bin/api ./cmd/api
 
 run: build ## Lance l'API hors Docker (PostgreSQL via docker compose)
-	DATABASE_URL="postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:5432/$(POSTGRES_DB)?sslmode=disable" ./backend/bin/api
+	PROBE_VIA_NETWORK=false DATABASE_URL="postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:5432/$(POSTGRES_DB)?sslmode=disable" ./backend/bin/api
 
 psql: ## Ouvre psql dans le conteneur
 	docker compose exec postgres psql -U $(POSTGRES_USER) -d $(POSTGRES_DB)
 
-reset: ## Arrete les conteneurs ET efface la base
+reset: ## Arrete les conteneurs ET efface la base (les apps deployees restent)
 	docker compose down -v
