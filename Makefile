@@ -4,10 +4,10 @@ SHELL := /bin/bash
 -include .env
 export
 
-.PHONY: help env network up down logs ps test vet fmt build run psql reset
+.PHONY: help env network up down logs ps test test-back test-front vet fmt build run psql reset front-install front-dev front-build
 
 help: ## Liste les commandes
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
 
 env: ## Cree .env avec des secrets aleatoires
 	@./scripts/gen-env.sh
@@ -27,8 +27,13 @@ logs: ## Suit les logs de l'API
 ps: ## Etat des conteneurs
 	docker compose ps
 
-test: ## Tests unitaires avec le detecteur de races
+test: test-back test-front ## Tous les tests (backend et frontend)
+
+test-back: ## Tests Go avec le detecteur de races
 	cd backend && go test -race -count=1 ./...
+
+test-front: ## Tests Angular (Vitest)
+	cd frontend && npx ng test --watch=false
 
 vet: ## Analyse statique
 	cd backend && go vet ./...
@@ -47,3 +52,12 @@ psql: ## Ouvre psql dans le conteneur
 
 reset: ## Arrete les conteneurs ET efface la base (les apps deployees restent)
 	docker compose down -v
+
+front-install: ## Installe les dependances du frontend
+	cd frontend && npm ci
+
+front-dev: ## Serveur de dev Angular sur http://127.0.0.1:4200 (proxy vers l'API)
+	cd frontend && npx ng serve --host 127.0.0.1 --port 4200
+
+front-build: ## Build de production dans frontend/dist/frontend/browser
+	cd frontend && npx ng build

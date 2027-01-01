@@ -11,9 +11,14 @@ Elle clone un dépôt GitHub, construit son image Docker, lance le conteneur et 
 <img src="https://img.shields.io/badge/PostgreSQL-18-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
 <img src="https://img.shields.io/badge/Docker_SDK-moby-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
 <img src="https://img.shields.io/badge/WebSocket-logs_live-010101?style=for-the-badge" alt="WebSocket" />
-<img src="https://img.shields.io/badge/Angular-bientot-DD0031?style=for-the-badge&logo=angular&logoColor=white" alt="Angular" />
+<img src="https://img.shields.io/badge/Angular-22-DD0031?style=for-the-badge&logo=angular&logoColor=white" alt="Angular" />
+<img src="https://img.shields.io/badge/Angular_Material-M3-3F51B5?style=for-the-badge" alt="Angular Material" />
 
 </div>
+
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="Tableau de bord DeployHub, thème sombre" width="900" />
+</p>
 
 > **Ne pas exposer DeployHub sur Internet.** L'API accède au socket Docker,
 > ce qui donne pratiquement les droits root sur la machine. Voir [Sécurité](#sécurité).
@@ -24,7 +29,7 @@ Elle clone un dépôt GitHub, construit son image Docker, lance le conteneur et 
 | --- | --- | --- |
 | 1 | API Go : auth JWT, CRUD des projets, migrations, Docker Compose | fait |
 | 2 | Moteur de déploiement : clone, build, run, sonde, logs WebSocket, rollback, reprise | fait |
-| 3 | Interface Angular | à venir |
+| 3 | Interface Angular : connexion, tableau de bord, projets, déploiement, rollback, logs en direct | fait |
 | 4 | Webhook GitHub, Dockerfiles de prod, CI/CD GitHub Actions | à venir |
 | 5 | Prometheus, Grafana, test de bout en bout, revue de sécurité, démo | à venir |
 
@@ -40,7 +45,14 @@ make up     # crée le réseau deployhub-apps, démarre PostgreSQL et l'API sur 
 curl http://127.0.0.1:8080/healthz
 ```
 
-Commandes utiles : `make help`, `make test`, `make logs`, `make psql`, `make down`, `make reset` (efface la base).
+Puis l'interface (Node 22.22.3+, 24.15+ ou 26+) :
+
+```bash
+make front-install   # npm ci dans frontend/
+make front-dev       # http://127.0.0.1:4200, connexion avec ADMIN_EMAIL / ADMIN_PASSWORD de .env
+```
+
+Commandes utiles : `make help`, `make test` (Go et Angular), `make logs`, `make psql`, `make down`, `make reset` (efface la base).
 
 Le dépôt à déployer doit avoir un `Dockerfile` à sa racine, et l'application doit écouter en HTTP
 sur `container_port`.
@@ -87,12 +99,67 @@ deployhub/
 │       ├── database/           pool pgx et migrations SQL versionnées embarquées
 │       ├── config/             variables d'environnement
 │       └── httpx/              erreurs JSON uniformes, logs slog
-├── frontend/                   application Angular (jour 3)
+├── frontend/                   application Angular 22 (standalone, signals, TypeScript strict)
+│   ├── src/app/core/           client API, auth JWT (guard, interceptor), flux WebSocket, validateurs
+│   ├── src/app/pages/          connexion, tableau de bord, formulaire, projet, déploiement
+│   ├── src/app/shared/         badge de statut, états vide/chargement/erreur, dialogue, icônes
+│   ├── proxy.conf.json         proxy de dev /api -> 127.0.0.1:8080 (WebSocket incluse)
+│   └── DESIGN.md               direction visuelle, tokens, règles
 ├── deploy/                     fichiers de production (jour 4)
+├── docs/screenshots/           captures de l'interface
 ├── docker-compose.yml
 ├── .env.example
 └── Makefile
 ```
+
+## Interface
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/project.png" alt="Page projet : déploiement en ligne et historique" /></td>
+    <td><img src="docs/screenshots/deployment-live.png" alt="Logs en direct d'un déploiement" /></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/rollback.png" alt="Confirmation d'un rollback" /></td>
+    <td><img src="docs/screenshots/dashboard-light.png" alt="Tableau de bord, thème clair" /></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/screenshots/mobile-dashboard.png" alt="Tableau de bord sur mobile" width="220" />
+  <img src="docs/screenshots/mobile-project.png" alt="Page projet sur mobile" width="220" />
+  <img src="docs/screenshots/mobile-deployment.png" alt="Logs sur mobile" width="220" />
+</p>
+
+| Page | Route | Ce qu'elle fait |
+| --- | --- | --- |
+| Connexion | `/login` | Formulaire validé, message si la session a expiré, retour à la page demandée après connexion |
+| Tableau de bord | `/` | Résumé (en ligne, en cours, en échec), tableau des projets avec statut, URL et dernier déploiement |
+| Formulaire | `/projects/new`, `/projects/:id/edit` | Mêmes règles de validation que l'API, erreurs 422 affichées sous chaque champ, 409 sur le nom |
+| Projet | `/projects/:id` | Bouton Déployer, version en ligne, historique, rollback avec confirmation, suppression |
+| Déploiement | `/deployments/:id` | Logs en direct par WebSocket, défilement automatique désactivable, reconnexion automatique |
+
+Détails techniques :
+
+- **Angular 22**, composants standalone, `OnPush`, signals et `rxResource`, TypeScript strict, Angular Material (M3) avec un thème sur mesure.
+- **Auth** : le JWT est gardé dans `localStorage` avec sa date d'expiration. Un interceptor l'ajoute aux appels `/api/*`,
+  et un 401 déconnecte et renvoie vers `/login`. Le guard protège toutes les pages sauf la connexion.
+  La redirection après connexion n'accepte que les chemins internes.
+- **Logs** : le client se connecte à `/api/deployments/{id}/logs/ws?access_token=...&after=<dernier id>`.
+  Après une coupure, il se reconnecte avec un délai croissant (1 s à 15 s) et reprend après la dernière ligne reçue,
+  sans perte ni doublon. Il reconnecte tout de suite après un `1013` et s'arrête quand le serveur envoie `final`.
+- **Rafraîchissement** : le tableau de bord et la page projet se rechargent toutes les 2 à 3 s pendant un déploiement,
+  toutes les 15 à 20 s sinon, et seulement quand l'onglet est visible.
+- **Thèmes** : sombre par défaut, clair ou système, via le bouton de la barre du haut. La couleur est réservée aux statuts
+  (voir [frontend/DESIGN.md](frontend/DESIGN.md)).
+- **Polices** : Geist et JetBrains Mono, servies par l'application (aucune requête externe). Les icônes sont des SVG
+  Material Symbols générés au build (`npm run icons`), seules celles utilisées sont embarquées.
+- **Tests** : Vitest (`make test-front`) pour le flux WebSocket (reconnexion, doublons, fin), les validateurs,
+  l'interceptor, le guard et les formats de date.
+
+En production, l'interface (`make front-build`, fichiers statiques dans `frontend/dist/frontend/browser`) doit être
+servie par un reverse proxy qui transmet `/api/` à l'API en retirant le préfixe, WebSocket comprises, sur la même origine.
+Sinon, ajoutez l'origine de l'interface à `ALLOWED_ORIGINS`. Les fichiers de production arrivent au jour 4.
 
 ## Configuration
 
@@ -244,3 +311,6 @@ il peut lancer un conteneur privilégié, monter `/` ou lire tous les autres con
 - Seuls les dépôts GitHub publics sont supportés (pas de token de clone).
 - La sonde considère l'app prête dès qu'elle répond en HTTP avec un code inférieur à 500 sur `/`.
 - Le port hôte est choisi par Docker : il change à chaque déploiement.
+- `GET /projects` ne renvoie pas le dernier déploiement de chaque projet : le tableau de bord fait une requête
+  `GET /projects/{id}/deployments` par projet. C'est suffisant pour quelques dizaines de projets. Un champ agrégé
+  dans l'API éviterait ces appels, il n'a pas été ajouté.
