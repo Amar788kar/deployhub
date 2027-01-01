@@ -27,13 +27,24 @@ export interface ConfirmData {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton type="button" [mat-dialog-close]="false">Annuler</button>
-      <button matButton="filled" type="button" class="press" [class.danger]="data.danger" [mat-dialog-close]="true" cdkFocusInitial>
+      <button
+        matButton="filled"
+        type="button"
+        class="press"
+        [class.danger]="data.danger"
+        [mat-dialog-close]="true"
+        cdkFocusInitial
+      >
         {{ data.confirm }}
       </button>
     </mat-dialog-actions>
   `,
   styles: `
-    p { margin: 0 0 var(--s-3); color: var(--text-2); max-width: 46ch; }
+    p {
+      margin: 0 0 var(--s-3);
+      color: var(--text-2);
+      max-width: 46ch;
+    }
     code {
       display: block;
       padding: var(--s-2) var(--s-3);
@@ -53,5 +64,11 @@ export class ConfirmDialog {
 }
 
 export function confirm(dialog: MatDialog, data: ConfirmData): Observable<boolean | undefined> {
-  return dialog.open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, { data, width: '440px', autoFocus: 'dialog' }).afterClosed();
+  return dialog
+    .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
+      data,
+      width: '440px',
+      autoFocus: 'dialog',
+    })
+    .afterClosed();
 }

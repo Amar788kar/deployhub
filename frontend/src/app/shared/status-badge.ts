@@ -29,11 +29,21 @@ export const STATUS_LABEL: Record<DeploymentStatus, string> = {
       font: 500 12px/1 var(--font-ui);
       white-space: nowrap;
     }
-    :host(.st-running) { --c: var(--st-running); }
-    :host(.st-building) { --c: var(--st-building); }
-    :host(.st-queued) { --c: var(--st-queued); }
-    :host(.st-failed) { --c: var(--st-failed); }
-    :host(.st-stopped) { --c: var(--st-stopped); }
+    :host(.st-running) {
+      --c: var(--st-running);
+    }
+    :host(.st-building) {
+      --c: var(--st-building);
+    }
+    :host(.st-queued) {
+      --c: var(--st-queued);
+    }
+    :host(.st-failed) {
+      --c: var(--st-failed);
+    }
+    :host(.st-stopped) {
+      --c: var(--st-stopped);
+    }
     .dot {
       position: relative;
       width: 6px;
@@ -50,8 +60,14 @@ export const STATUS_LABEL: Record<DeploymentStatus, string> = {
       animation: pulse 1.6s var(--ease-out) infinite;
     }
     @keyframes pulse {
-      from { transform: scale(1); opacity: 0.7; }
-      to { transform: scale(2.8); opacity: 0; }
+      from {
+        transform: scale(1);
+        opacity: 0.7;
+      }
+      to {
+        transform: scale(2.8);
+        opacity: 0;
+      }
     }
   `,
 })

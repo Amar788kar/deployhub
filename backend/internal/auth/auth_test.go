@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -90,7 +91,7 @@ func TestEnsureAdminCreatesOnceAndRotatesPassword(t *testing.T) {
 	if _, err := svc.EnsureAdmin(ctx, "admin@example.com", "a-brand-new-password"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Login(ctx, "admin@example.com", adminPass); err != ErrInvalidCredentials {
+	if _, err := svc.Login(ctx, "admin@example.com", adminPass); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("old password still accepted: %v", err)
 	}
 	if _, err := svc.Login(ctx, "admin@example.com", "a-brand-new-password"); err != nil {
@@ -117,7 +118,7 @@ func TestLogin(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tok, err := svc.Login(ctx, tt.email, tt.pass)
-			if err != tt.wantErr {
+			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
 			}
 			if tt.wantErr != nil {
@@ -178,7 +179,7 @@ func TestParseTokenRejects(t *testing.T) {
 	}
 	for name, tok := range cases {
 		t.Run(name, func(t *testing.T) {
-			if _, err := svc.ParseToken(tok); err != ErrInvalidToken {
+			if _, err := svc.ParseToken(tok); !errors.Is(err, ErrInvalidToken) {
 				t.Fatalf("err = %v, want ErrInvalidToken", err)
 			}
 		})

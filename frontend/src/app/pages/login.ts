@@ -11,12 +11,22 @@ import { toUiError } from '../core/errors';
 
 /** Only same-app paths are allowed as a post-login redirect. */
 export function safeNext(next: string | undefined): string {
-  return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : '/';
+  return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login')
+    ? next
+    : '/';
 }
 
 @Component({
   selector: 'dh-login',
-  imports: [Icon, ReactiveFormsModule, MatFormFieldModule, MatInput, MatButton, MatIconButton, MatProgressSpinner],
+  imports: [
+    Icon,
+    ReactiveFormsModule,
+    MatFormFieldModule,
+    MatInput,
+    MatButton,
+    MatIconButton,
+    MatProgressSpinner,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="frame">
@@ -60,7 +70,9 @@ export function safeNext(next: string | undefined): string {
               matSuffix
               type="button"
               (click)="showPassword.set(!showPassword())"
-              [attr.aria-label]="showPassword() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+              [attr.aria-label]="
+                showPassword() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
+              "
               [attr.aria-pressed]="showPassword()"
             >
               <dh-icon [name]="showPassword() ? 'visibility_off' : 'visibility'" />
@@ -71,14 +83,17 @@ export function safeNext(next: string | undefined): string {
           </mat-form-field>
 
           @if (error()) {
-            <p class="error" role="alert">
-              <dh-icon name="error" />{{ error() }}
-            </p>
+            <p class="error" role="alert"><dh-icon name="error" />{{ error() }}</p>
           }
 
           <button matButton="filled" type="submit" class="submit press" [disabled]="pending()">
             @if (pending()) {
-              <mat-progress-spinner mode="indeterminate" diameter="16" strokeWidth="2" aria-label="Connexion en cours" />
+              <mat-progress-spinner
+                mode="indeterminate"
+                diameter="16"
+                strokeWidth="2"
+                aria-label="Connexion en cours"
+              />
             }
             Se connecter
           </button>
@@ -95,7 +110,10 @@ export function safeNext(next: string | undefined): string {
     </div>
   `,
   styles: `
-    :host { display: block; min-height: 100%; }
+    :host {
+      display: block;
+      min-height: 100%;
+    }
     .frame {
       display: grid;
       grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
@@ -120,21 +138,44 @@ export function safeNext(next: string | undefined): string {
       height: 24px;
       border-radius: var(--r-xs);
       border: 1px solid var(--line-strong);
-      span { width: 9px; height: 9px; border-radius: 2px; background: var(--accent); }
+      span {
+        width: 9px;
+        height: 9px;
+        border-radius: 2px;
+        background: var(--accent);
+      }
     }
-    .word { font: 600 16px/1 var(--font-mono); letter-spacing: -0.02em; }
-    h1 { font-size: 28px; letter-spacing: -0.012em; }
-    .lead { margin: var(--s-2) 0 var(--s-5); }
-    form { display: flex; flex-direction: column; gap: var(--s-1); }
-    mat-form-field { width: 100%; }
+    .word {
+      font: 600 16px/1 var(--font-mono);
+      letter-spacing: -0.02em;
+    }
+    h1 {
+      font-size: 28px;
+      letter-spacing: -0.012em;
+    }
+    .lead {
+      margin: var(--s-2) 0 var(--s-5);
+    }
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-1);
+    }
+    mat-form-field {
+      width: 100%;
+    }
     .submit {
       align-self: flex-start;
       min-width: 148px;
       height: 40px;
       margin-top: var(--s-2);
-      mat-progress-spinner { margin-right: var(--s-2); --mat-progress-spinner-active-indicator-color: currentColor; }
+      mat-progress-spinner {
+        margin-right: var(--s-2);
+        --mat-progress-spinner-active-indicator-color: currentColor;
+      }
     }
-    .notice, .error {
+    .notice,
+    .error {
       display: flex;
       align-items: center;
       gap: var(--s-2);
@@ -142,12 +183,17 @@ export function safeNext(next: string | undefined): string {
       padding: var(--s-2) var(--s-3);
       border-radius: var(--r-sm);
     }
-    .notice { background: var(--surface-2); color: var(--text-2); }
+    .notice {
+      background: var(--surface-2);
+      color: var(--text-2);
+    }
     .error {
       margin: 0 0 var(--s-2);
       background: color-mix(in oklch, var(--st-failed) 10%, transparent);
       color: color-mix(in oklch, var(--st-failed) 80%, var(--text));
-      .icon { font-size: 18px; }
+      .icon {
+        font-size: 18px;
+      }
     }
     .aside {
       display: flex;
@@ -164,16 +210,34 @@ export function safeNext(next: string | undefined): string {
       line-height: 2.1;
       animation: rise 600ms var(--ease-out) both;
     }
-    .ok { color: oklch(0.8 0.14 155); }
-    .accent { color: oklch(0.97 0.004 230); font-weight: 600; }
+    .ok {
+      color: oklch(0.8 0.14 155);
+    }
+    .accent {
+      color: oklch(0.97 0.004 230);
+      font-weight: 600;
+    }
     @keyframes rise {
-      from { opacity: 0; transform: translateY(8px); }
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
     }
     @media (max-width: 860px) {
-      .frame { grid-template-columns: 1fr; }
-      .aside { display: none; }
-      .panel { padding: var(--s-6) var(--s-4); justify-content: flex-start; max-width: 440px; }
-      .brand { margin-bottom: var(--s-6); }
+      .frame {
+        grid-template-columns: 1fr;
+      }
+      .aside {
+        display: none;
+      }
+      .panel {
+        padding: var(--s-6) var(--s-4);
+        justify-content: flex-start;
+        max-width: 440px;
+      }
+      .brand {
+        margin-bottom: var(--s-6);
+      }
     }
   `,
 })

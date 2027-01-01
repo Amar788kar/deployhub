@@ -33,13 +33,30 @@ describe('project validators', () => {
     for (const ok of ['main', 'release/1.2', 'feature/new-ui', 'v1.0.0', 'deployhub']) {
       expect(isValidBranch(ok), ok).toBe(true);
     }
-    for (const bad of ['-x', '--upload-pack=x', '/main', 'main/', 'a..b', 'a//b', 'a/.b', '.hidden', 'x.lock', 'x.', '@', 'a b', 'a;rm', '$(x)', '']) {
+    for (const bad of [
+      '-x',
+      '--upload-pack=x',
+      '/main',
+      'main/',
+      'a..b',
+      'a//b',
+      'a/.b',
+      '.hidden',
+      'x.lock',
+      'x.',
+      '@',
+      'a b',
+      'a;rm',
+      '$(x)',
+      '',
+    ]) {
       expect(isValidBranch(bad), bad).toBe(false);
     }
   });
 
   it('validates project names (case folded like the API)', () => {
     for (const ok of ['api', 'web-01', 'a', 'API']) expect(isValidName(ok), ok).toBe(true);
-    for (const bad of ['-api', 'api-', 'a_b', 'a.b', '', 'x'.repeat(64)]) expect(isValidName(bad), bad).toBe(false);
+    for (const bad of ['-api', 'api-', 'a_b', 'a.b', '', 'x'.repeat(64)])
+      expect(isValidName(bad), bad).toBe(false);
   });
 });

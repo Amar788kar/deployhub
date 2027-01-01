@@ -95,11 +95,11 @@ func WriteContextTar(w io.Writer, dir string, maxBytes int64) error {
 		if total > maxBytes {
 			return fmt.Errorf("%w (limit %d MiB)", ErrContextTooLarge, maxBytes>>20)
 		}
-		f, err := os.Open(path)
+		f, err := os.Open(path) //nolint:gosec // path comes from walking our own clone directory
 		if err != nil {
 			return err
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		_, err = io.Copy(tw, f)
 		return err
 	})
@@ -132,7 +132,7 @@ func (p HTTPProber) Probe(ctx context.Context, url string) error {
 		return err
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode >= 500 {
 		return fmt.Errorf("app answered %s", strings.ToLower(resp.Status))
 	}

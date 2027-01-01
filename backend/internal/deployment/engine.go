@@ -321,7 +321,11 @@ func (e *Engine) cloneAndBuild(ctx context.Context, d *Deployment, p project.Pro
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(dir)
+	defer func() {
+		if err := os.RemoveAll(dir); err != nil {
+			slog.Warn("remove clone dir", "dir", dir, "err", err)
+		}
+	}()
 
 	e.log(ctx, d.ID, StreamSystem, fmt.Sprintf("cloning %s (branch %s)", p.RepoURL, p.Branch))
 	cloneCtx, cancel := context.WithTimeout(ctx, e.cfg.CloneTimeout)
@@ -357,7 +361,7 @@ func (e *Engine) cloneAndBuild(ctx context.Context, d *Deployment, p project.Pro
 	err = e.docker.Build(buildCtx, pr, tag, e.cfg.BuildLimits, func(line string) {
 		e.log(ctx, d.ID, StreamBuild, line)
 	})
-	pr.CloseWithError(errors.New("build finished"))
+	_ = pr.CloseWithError(errors.New("build finished"))
 	if err != nil {
 		if errors.Is(buildCtx.Err(), context.DeadlineExceeded) {
 			return fmt.Errorf("build timed out after %s", e.cfg.BuildTimeout)
@@ -387,7 +391,7 @@ func (e *Engine) waitHealthy(ctx context.Context, containerID, url string) error
 			if lastErr == nil {
 				lastErr = ctx.Err()
 			}
-			return fmt.Errorf("app did not answer within %s: %v", e.cfg.HealthTimeout, lastErr)
+			return fmt.Errorf("app did not answer within %s: %w", e.cfg.HealthTimeout, lastErr)
 		case <-time.After(e.probeWait):
 		}
 	}

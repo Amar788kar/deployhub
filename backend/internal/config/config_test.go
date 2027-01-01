@@ -17,7 +17,7 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.HTTPAddr != ":8080" || cfg.JWTTTL != 12*time.Hour {
+	if cfg.HTTPAddr != ":8080" || cfg.JWTTTL != 12*time.Hour || len(cfg.WebhookSecret) != 0 {
 		t.Fatalf("defaults: %+v", cfg)
 	}
 
@@ -27,6 +27,7 @@ func TestLoad(t *testing.T) {
 		"bad ttl":        {"JWT_TTL": "forever"},
 		"email only":     {"ADMIN_EMAIL": "a@b.c"},
 		"short password": {"ADMIN_EMAIL": "a@b.c", "ADMIN_PASSWORD": "short"},
+		"short webhook":  {"GITHUB_WEBHOOK_SECRET": "tooshort"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := map[string]string{}
@@ -40,5 +41,16 @@ func TestLoad(t *testing.T) {
 				t.Fatal("expected error")
 			}
 		})
+	}
+}
+
+func TestWebhookSecret(t *testing.T) {
+	cfg, err := load(env(map[string]string{
+		"DATABASE_URL":          "postgres://u:p@localhost/db",
+		"JWT_SECRET":            strings.Repeat("s", 32),
+		"GITHUB_WEBHOOK_SECRET": strings.Repeat("w", 20),
+	}))
+	if err != nil || string(cfg.WebhookSecret) != strings.Repeat("w", 20) {
+		t.Fatalf("cfg=%q err=%v", cfg.WebhookSecret, err)
 	}
 }

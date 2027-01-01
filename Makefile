@@ -1,10 +1,11 @@
 SHELL := /bin/bash
+GOLANGCI_VERSION := v2.16.0
 .DEFAULT_GOAL := help
 
 -include .env
 export
 
-.PHONY: help env network up down logs ps test test-back test-front vet fmt build run psql reset front-install front-dev front-build
+.PHONY: help env network up down logs ps test test-back test-front lint vet fmt build run psql reset front-install front-dev front-build images prod-up prod-down webhook-test
 
 help: ## Liste les commandes
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -35,6 +36,10 @@ test-back: ## Tests Go avec le detecteur de races
 test-front: ## Tests Angular (Vitest)
 	cd frontend && npx ng test --watch=false
 
+lint: ## Lint Go (golangci-lint, version de la CI, via Docker) et frontend (Prettier, types)
+	docker run --rm -v "$(CURDIR)/backend":/src -w /src golangci/golangci-lint:$(GOLANGCI_VERSION) golangci-lint run ./...
+	cd frontend && npm run lint
+
 vet: ## Analyse statique
 	cd backend && go vet ./...
 
@@ -61,3 +66,16 @@ front-dev: ## Serveur de dev Angular sur http://127.0.0.1:4200 (proxy vers l'API
 
 front-build: ## Build de production dans frontend/dist/frontend/browser
 	cd frontend && npx ng build
+
+images: ## Construit les images de production en local (tag local)
+	docker build -t ghcr.io/amar788kar/deployhub-api:local backend
+	docker build -t ghcr.io/amar788kar/deployhub-frontend:local frontend
+
+prod-up: network ## Stack de production (DEPLOYHUB_TAG=<sha> ou local)
+	docker compose -f docker-compose.prod.yml up -d --no-build
+
+prod-down: ## Arrete la stack de production (garde les donnees)
+	docker compose -f docker-compose.prod.yml down
+
+webhook-test: ## Envoie un push signe a l'API locale (voir scripts/webhook-test.sh -h)
+	./scripts/webhook-test.sh

@@ -77,7 +77,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const isApi = req.url.startsWith(API_BASE + '/');
   const isLogin = req.url === `${API_BASE}/auth/login`;
   const token = auth.token();
-  const authed = isApi && !isLogin && token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
+  const authed =
+    isApi && !isLogin && token
+      ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
+      : req;
 
   return next(authed).pipe(
     catchError((err: unknown) => {

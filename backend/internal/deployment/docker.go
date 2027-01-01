@@ -24,7 +24,7 @@ type DockerSDK struct{ c *client.Client }
 
 // NewDockerSDK connects using DOCKER_HOST (default: the local socket).
 func NewDockerSDK(ctx context.Context) (*DockerSDK, error) {
-	c, err := client.New(client.FromEnv, client.WithAPIVersionNegotiation())
+	c, err := client.New(client.FromEnv) // API version negotiation is on by default
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (d *DockerSDK) Build(ctx context.Context, contextTar io.Reader, tag string,
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	dec := json.NewDecoder(res.Body)
 	for {

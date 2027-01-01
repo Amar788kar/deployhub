@@ -14,7 +14,18 @@ import { AgoPipe, DateTimePipe, RepoPipe, ShaPipe } from '../shared/time';
 
 @Component({
   selector: 'dh-dashboard',
-  imports: [Icon, RouterLink, MatButton, MatTooltip, StatusBadge, StateView, AgoPipe, DateTimePipe, RepoPipe, ShaPipe],
+  imports: [
+    Icon,
+    RouterLink,
+    MatButton,
+    MatTooltip,
+    StatusBadge,
+    StateView,
+    AgoPipe,
+    DateTimePipe,
+    RepoPipe,
+    ShaPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -30,10 +41,22 @@ import { AgoPipe, DateTimePipe, RepoPipe, ShaPipe } from '../shared/time';
 
       @if (data.hasValue() && rows().length) {
         <dl class="summary" aria-label="Résumé">
-          <div><dt>Projets</dt><dd class="num">{{ rows().length }}</dd></div>
-          <div class="running"><dt>En ligne</dt><dd class="num">{{ counts().running }}</dd></div>
-          <div class="building"><dt>En cours</dt><dd class="num">{{ counts().active }}</dd></div>
-          <div class="failed"><dt>Dernier en échec</dt><dd class="num">{{ counts().failed }}</dd></div>
+          <div>
+            <dt>Projets</dt>
+            <dd class="num">{{ rows().length }}</dd>
+          </div>
+          <div class="running">
+            <dt>En ligne</dt>
+            <dd class="num">{{ counts().running }}</dd>
+          </div>
+          <div class="building">
+            <dt>En cours</dt>
+            <dd class="num">{{ counts().active }}</dd>
+          </div>
+          <div class="failed">
+            <dt>Dernier en échec</dt>
+            <dd class="num">{{ counts().failed }}</dd>
+          </div>
         </dl>
       }
 
@@ -46,7 +69,12 @@ import { AgoPipe, DateTimePipe, RepoPipe, ShaPipe } from '../shared/time';
         </header>
 
         @if (data.error() && !data.hasValue()) {
-          <dh-state kind="error" [error]="error()" title="Impossible de charger les projets" (retry)="data.reload()" />
+          <dh-state
+            kind="error"
+            [error]="error()"
+            title="Impossible de charger les projets"
+            (retry)="data.reload()"
+          />
         } @else if (!data.hasValue()) {
           <dh-state kind="loading" [rows]="4" />
         } @else if (!rows().length) {
@@ -56,7 +84,9 @@ import { AgoPipe, DateTimePipe, RepoPipe, ShaPipe } from '../shared/time';
             title="Aucun projet pour l'instant"
             message="Un projet relie un dépôt GitHub public avec un Dockerfile à la racine. Chaque déploiement le clone, construit l'image et la lance."
           >
-            <a matButton="filled" routerLink="/projects/new" class="press">Créer le premier projet</a>
+            <a matButton="filled" routerLink="/projects/new" class="press"
+              >Créer le premier projet</a
+            >
           </dh-state>
         } @else {
           <table class="table projects">
@@ -73,8 +103,12 @@ import { AgoPipe, DateTimePipe, RepoPipe, ShaPipe } from '../shared/time';
               @for (row of rows(); track row.project.id) {
                 <tr class="clickable" (click)="open(row, $event)">
                   <td data-label="Projet">
-                    <a class="name" [routerLink]="['/projects', row.project.id]">{{ row.project.name }}</a>
-                    <span class="sub mono faint">{{ row.project.repo_url | repo }} · {{ row.project.branch }}</span>
+                    <a class="name" [routerLink]="['/projects', row.project.id]">{{
+                      row.project.name
+                    }}</a>
+                    <span class="sub mono faint"
+                      >{{ row.project.repo_url | repo }} · {{ row.project.branch }}</span
+                    >
                   </td>
                   <td data-label="Statut"><dh-status [status]="row.latest?.status" /></td>
                   <td data-label="URL">
@@ -88,7 +122,11 @@ import { AgoPipe, DateTimePipe, RepoPipe, ShaPipe } from '../shared/time';
                   </td>
                   <td data-label="Dernier">
                     @if (row.latest; as d) {
-                      <a class="last" [routerLink]="['/deployments', d.id]" [matTooltip]="d.created_at | datetime">
+                      <a
+                        class="last"
+                        [routerLink]="['/deployments', d.id]"
+                        [matTooltip]="d.created_at | datetime"
+                      >
                         <span class="mono">#{{ d.id }}</span>
                         @if (d.commit_sha) {
                           <span class="mono faint">{{ d.commit_sha | sha }}</span>
@@ -100,7 +138,12 @@ import { AgoPipe, DateTimePipe, RepoPipe, ShaPipe } from '../shared/time';
                     }
                   </td>
                   <td>
-                    <a matButton [routerLink]="['/projects', row.project.id]" class="go" aria-label="Ouvrir {{ row.project.name }}">
+                    <a
+                      matButton
+                      [routerLink]="['/projects', row.project.id]"
+                      class="go"
+                      aria-label="Ouvrir {{ row.project.name }}"
+                    >
                       Ouvrir<dh-icon name="chevron_right" />
                     </a>
                   </td>
@@ -119,32 +162,67 @@ import { AgoPipe, DateTimePipe, RepoPipe, ShaPipe } from '../shared/time';
       margin: 0;
       border-top: 1px solid var(--line);
       border-bottom: 1px solid var(--line);
-      > div { padding: var(--s-4); border-left: 1px solid var(--line); }
-      > div:first-child { padding-left: 0; border-left: 0; }
-      dt { font: 500 11px/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
-      dd { margin: var(--s-2) 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.012em; line-height: 1; }
+      > div {
+        padding: var(--s-4);
+        border-left: 1px solid var(--line);
+      }
+      > div:first-child {
+        padding-left: 0;
+        border-left: 0;
+      }
+      dt {
+        font: 500 11px/1 var(--font-mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--text-3);
+      }
+      dd {
+        margin: var(--s-2) 0 0;
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: -0.012em;
+        line-height: 1;
+      }
       dt::before {
         content: '';
         display: inline-block;
-        width: 6px; height: 6px;
+        width: 6px;
+        height: 6px;
         margin-right: 7px;
         vertical-align: 1px;
         border-radius: 50%;
         background: var(--c, var(--text-3));
       }
-      .running { --c: var(--st-running); }
-      .building { --c: var(--st-building); }
-      .failed { --c: var(--st-failed); }
+      .running {
+        --c: var(--st-running);
+      }
+      .building {
+        --c: var(--st-building);
+      }
+      .failed {
+        --c: var(--st-failed);
+      }
     }
-    .refresh { font-size: 12px; }
-    .projects { margin-top: var(--s-3); }
+    .refresh {
+      font-size: 12px;
+    }
+    .projects {
+      margin-top: var(--s-3);
+    }
     .name {
       display: block;
       font-weight: 600;
       text-decoration: none;
-      &:hover { text-decoration: underline; text-underline-offset: 3px; }
+      &:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
     }
-    .sub { display: block; margin-top: 2px; font-size: 12px; }
+    .sub {
+      display: block;
+      margin-top: 2px;
+      font-size: 12px;
+    }
     .url {
       display: inline-flex;
       align-items: center;
@@ -153,22 +231,41 @@ import { AgoPipe, DateTimePipe, RepoPipe, ShaPipe } from '../shared/time';
       text-decoration: underline;
       text-decoration-color: var(--line-strong);
       text-underline-offset: 3px;
-      .icon { font-size: 14px; color: var(--text-3); }
-      &:hover { text-decoration-color: currentColor; }
+      .icon {
+        font-size: 14px;
+        color: var(--text-3);
+      }
+      &:hover {
+        text-decoration-color: currentColor;
+      }
     }
     .last {
       display: inline-flex;
       gap: var(--s-2);
       align-items: baseline;
       text-decoration: none;
-      &:hover .mono:first-child { text-decoration: underline; }
+      &:hover .mono:first-child {
+        text-decoration: underline;
+      }
     }
-    .go .icon { margin-left: 2px; margin-right: -6px; }
+    .go .icon {
+      margin-left: 2px;
+      margin-right: -6px;
+    }
     @media (max-width: 720px) {
-      .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .summary > div:nth-child(odd) { padding-left: 0; border-left: 0; }
-      .summary > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
-      .projects thead { display: none; }
+      .summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .summary > div:nth-child(odd) {
+        padding-left: 0;
+        border-left: 0;
+      }
+      .summary > div:nth-child(n + 3) {
+        border-top: 1px solid var(--line);
+      }
+      .projects thead {
+        display: none;
+      }
       .projects tr {
         display: grid;
         grid-template-columns: 1fr auto;
@@ -176,11 +273,26 @@ import { AgoPipe, DateTimePipe, RepoPipe, ShaPipe } from '../shared/time';
         padding: var(--s-4) 0;
         border-top: 1px solid var(--line);
       }
-      .projects td { padding: 0; border: 0; text-align: left; }
-      .projects td:first-child { grid-column: 1; }
-      .projects td:nth-child(2) { grid-column: 2; grid-row: 1; justify-self: end; }
-      .projects td:nth-child(3), .projects td:nth-child(4) { grid-column: 1 / -1; }
-      .projects td:last-child { display: none; }
+      .projects td {
+        padding: 0;
+        border: 0;
+        text-align: left;
+      }
+      .projects td:first-child {
+        grid-column: 1;
+      }
+      .projects td:nth-child(2) {
+        grid-column: 2;
+        grid-row: 1;
+        justify-self: end;
+      }
+      .projects td:nth-child(3),
+      .projects td:nth-child(4) {
+        grid-column: 1 / -1;
+      }
+      .projects td:last-child {
+        display: none;
+      }
     }
   `,
 })
@@ -190,10 +302,15 @@ export class DashboardPage {
   protected readonly clock = inject(Clock);
 
   protected readonly data = rxResource({ stream: () => this.api.overview() });
-  protected readonly rows = computed<ProjectOverview[]>(() => (this.data.hasValue() ? this.data.value() : []));
-  protected readonly error = computed(() => (this.data.error() ? toUiError(this.data.error()) : null));
+  protected readonly rows = computed<ProjectOverview[]>(() =>
+    this.data.hasValue() ? this.data.value() : [],
+  );
+  protected readonly error = computed(() =>
+    this.data.error() ? toUiError(this.data.error()) : null,
+  );
   protected readonly counts = computed(() => {
-    const is = (r: ProjectOverview, ...s: DeploymentStatus[]) => !!r.latest && s.includes(r.latest.status);
+    const is = (r: ProjectOverview, ...s: DeploymentStatus[]) =>
+      !!r.latest && s.includes(r.latest.status);
     const rows = this.rows();
     return {
       running: rows.filter((r) => r.live).length,

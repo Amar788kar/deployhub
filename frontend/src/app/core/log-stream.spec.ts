@@ -23,7 +23,13 @@ class FakeSocket implements SocketLike {
 }
 
 function log(id: number, line = `line ${id}`): LogEvent {
-  const l: DeploymentLog = { id, deployment_id: 7, stream: 'build', line, created_at: '2026-12-31T10:00:00Z' };
+  const l: DeploymentLog = {
+    id,
+    deployment_id: 7,
+    stream: 'build',
+    line,
+    created_at: '2026-12-31T10:00:00Z',
+  };
   return { type: 'log', log: l };
 }
 
@@ -41,7 +47,8 @@ describe('LogStream', () => {
         sockets.push(s);
         return s;
       },
-      url: (id, token, after) => `ws://x/deployments/${id}/logs/ws?access_token=${token}&after=${after}`,
+      url: (id, token, after) =>
+        `ws://x/deployments/${id}/logs/ws?access_token=${token}&after=${after}`,
       backoff: () => 1000,
     });
   });

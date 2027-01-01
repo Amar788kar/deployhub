@@ -1,19 +1,16 @@
 <!doctype html>
 <html lang="fr" data-theme="dark">
-<head>
-  <meta charset="utf-8">
-  <title>DeployHub</title>
-  <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark light">
-  <meta name="description" content="DeployHub, plateforme de déploiement auto-hébergée">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script>
-    // Apply the stored theme before first paint to avoid a flash.
-    try { var t = localStorage.getItem('deployhub.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
-  </script>
-</head>
-<body>
-  <app-root></app-root>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <title>DeployHub</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="description" content="DeployHub, plateforme de déploiement auto-hébergée" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <script src="theme-init.js"></script>
+  </head>
+  <body>
+    <app-root></app-root>
+  </body>
 </html>

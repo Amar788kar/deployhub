@@ -19,7 +19,14 @@ export function isValidRepoUrl(raw: string): boolean {
   } catch {
     return false;
   }
-  if (u.protocol !== 'https:' || u.host !== 'github.com' || u.username || u.password || u.search || u.hash) {
+  if (
+    u.protocol !== 'https:' ||
+    u.host !== 'github.com' ||
+    u.username ||
+    u.password ||
+    u.search ||
+    u.hash
+  ) {
     return false;
   }
   const path = u.pathname.replace(/\/$/, '').replace(/\.git$/, '');

@@ -9,7 +9,12 @@ import { StateView } from '../shared/state-view';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
-      <dh-state kind="empty" icon="explore_off" title="Page introuvable" message="Cette adresse ne correspond à aucune page de DeployHub.">
+      <dh-state
+        kind="empty"
+        icon="explore_off"
+        title="Page introuvable"
+        message="Cette adresse ne correspond à aucune page de DeployHub."
+      >
         <a matButton="filled" routerLink="/">Retour aux projets</a>
       </dh-state>
     </div>

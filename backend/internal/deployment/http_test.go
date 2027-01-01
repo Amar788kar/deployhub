@@ -34,7 +34,7 @@ func TestLogsWebSocketReplaysThenStreams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.CloseNow()
+	defer func() { _ = conn.CloseNow() }()
 
 	read := func() Event {
 		t.Helper()
@@ -96,7 +96,7 @@ func TestLogsWebSocketReplaysThenStreams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn2.CloseNow()
+	defer func() { _ = conn2.CloseNow() }()
 	n := 0
 	for {
 		_, b, err := conn2.Read(ctx)

@@ -16,7 +16,9 @@ describe('time helpers', () => {
 
   it('formats relative times in French', () => {
     expect(relativeTime('2026-12-31T10:00:00Z', t0 + 10_000)).toBe("à l'instant");
-    expect(relativeTime('2026-12-31T10:00:00Z', t0 + 3 * 60_000).replace(/\s/g, ' ')).toBe('il y a 3 min');
+    expect(relativeTime('2026-12-31T10:00:00Z', t0 + 3 * 60_000).replace(/\s/g, ' ')).toBe(
+      'il y a 3 min',
+    );
     expect(relativeTime(null)).toBe('');
   });
 });

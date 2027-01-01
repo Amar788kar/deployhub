@@ -23,7 +23,11 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
 }
 
 /** "1 min 12 s", "48 s". Running durations use now as the end. */
-export function duration(start: string | null | undefined, end: string | null | undefined, now = Date.now()): string {
+export function duration(
+  start: string | null | undefined,
+  end: string | null | undefined,
+  now = Date.now(),
+): string {
   if (!start) return '';
   const ms = (end ? Date.parse(end) : now) - Date.parse(start);
   if (!Number.isFinite(ms) || ms < 0) return '';
@@ -49,7 +53,11 @@ export class AgoPipe implements PipeTransform {
 
 @Pipe({ name: 'duration' })
 export class DurationPipe implements PipeTransform {
-  transform(start: string | null | undefined, end: string | null | undefined, now?: number): string {
+  transform(
+    start: string | null | undefined,
+    end: string | null | undefined,
+    now?: number,
+  ): string {
     return duration(start, end, now);
   }
 }
@@ -72,6 +80,9 @@ export class ShaPipe implements PipeTransform {
 @Pipe({ name: 'repo' })
 export class RepoPipe implements PipeTransform {
   transform(url: string | null | undefined): string {
-    return (url ?? '').replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/$/, '');
+    return (url ?? '')
+      .replace(/^https:\/\/github\.com\//, '')
+      .replace(/\.git$/, '')
+      .replace(/\/$/, '');
   }
 }

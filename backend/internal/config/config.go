@@ -22,6 +22,8 @@ type Config struct {
 	AdminPassword  string
 	LogLevel       string
 	AllowedOrigins []string
+	// WebhookSecret verifies GitHub webhooks. Empty disables POST /webhooks/github.
+	WebhookSecret []byte
 
 	Engine Engine
 }
@@ -47,6 +49,9 @@ type Engine struct {
 
 // minSecretLen is the minimum JWT secret length, in bytes, for HS256.
 const minSecretLen = 32
+
+// minWebhookSecretLen is the minimum webhook secret length, in bytes.
+const minWebhookSecretLen = 20
 
 // Load reads the configuration from the environment and validates it.
 func Load() (Config, error) {
@@ -91,6 +96,7 @@ func load(getenv func(string) string) (Config, error) {
 		AdminEmail:    strings.ToLower(get("ADMIN_EMAIL", "")),
 		AdminPassword: getenv("ADMIN_PASSWORD"),
 		LogLevel:      get("LOG_LEVEL", "info"),
+		WebhookSecret: []byte(get("GITHUB_WEBHOOK_SECRET", "")),
 		Engine: Engine{
 			Workers:         int(integer("DEPLOY_WORKERS", 2, 1, 32)),
 			WorkDir:         get("DEPLOY_WORK_DIR", filepath.Join(os.TempDir(), "deployhub")),
@@ -126,6 +132,9 @@ func load(getenv func(string) string) (Config, error) {
 	}
 	if cfg.AdminPassword != "" && len(cfg.AdminPassword) < 12 {
 		errs = append(errs, errors.New("ADMIN_PASSWORD must be at least 12 characters"))
+	}
+	if n := len(cfg.WebhookSecret); n > 0 && n < minWebhookSecretLen {
+		errs = append(errs, fmt.Errorf("GITHUB_WEBHOOK_SECRET must be at least %d bytes", minWebhookSecretLen))
 	}
 	if _, err := netip.ParseAddr(cfg.Engine.BindIP); err != nil {
 		errs = append(errs, fmt.Errorf("APPS_BIND_IP: %w", err))

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -21,9 +22,14 @@ import (
 	"github.com/Amar788kar/deployhub/backend/internal/deployment"
 	"github.com/Amar788kar/deployhub/backend/internal/httpx"
 	"github.com/Amar788kar/deployhub/backend/internal/project"
+	"github.com/Amar788kar/deployhub/backend/internal/webhook"
 )
 
 func main() {
+	// The image has no shell or curl: Docker's HEALTHCHECK runs "/api healthcheck".
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(healthcheck())
+	}
 	if err := run(); err != nil {
 		slog.Error("fatal", "err", err)
 		os.Exit(1)
@@ -65,7 +71,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	defer docker.Close()
+	defer func() { _ = docker.Close() }()
 
 	projects := project.NewPGStore(pool)
 	deployments := deployment.NewPGStore(pool)
@@ -80,7 +86,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           newRouter(pool, authSvc, projects, deployments, engine, cfg.AllowedOrigins),
+		Handler:           newRouter(pool, authSvc, projects, deployments, engine, cfg),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -130,9 +136,10 @@ func engineConfig(c config.Engine) deployment.Config {
 }
 
 func newRouter(pool *pgxpool.Pool, authSvc *auth.Service, projects *project.PGStore,
-	deployments *deployment.PGStore, engine *deployment.Engine, origins []string) http.Handler {
+	deployments *deployment.PGStore, engine *deployment.Engine, cfg config.Config) http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.RealIP, httpx.Logger, httpx.Recoverer)
+	// No middleware.RealIP: it trusts client-supplied forwarding headers (IP spoofing).
+	r.Use(middleware.RequestID, httpx.Logger, httpx.Recoverer)
 	r.NotFound(httpx.NotFound)
 	r.MethodNotAllowed(httpx.MethodNotAllowed)
 
@@ -148,7 +155,11 @@ func newRouter(pool *pgxpool.Pool, authSvc *auth.Service, projects *project.PGSt
 
 	r.Post("/auth/login", authSvc.LoginHandler)
 
-	depHandler := deployment.NewHandler(engine, deployments, origins)
+	// Authenticated by the HMAC signature, not by a JWT.
+	r.Method(http.MethodPost, "/webhooks/github",
+		webhook.NewHandler(cfg.WebhookSecret, projects, engine, webhook.NewPGDeliveries(pool)))
+
+	depHandler := deployment.NewHandler(engine, deployments, cfg.AllowedOrigins)
 	projHandler := project.NewHandler(projects).
 		BeforeDelete(engine.StopProject).
 		With(depHandler.ProjectRoutes)
@@ -161,6 +172,28 @@ func newRouter(pool *pgxpool.Pool, authSvc *auth.Service, projects *project.PGSt
 	// Browsers cannot set headers on a WebSocket: the token may come in the query.
 	r.With(auth.QueryToken, authSvc.Middleware).Get("/deployments/{id}/logs/ws", depHandler.LogsWebSocket)
 	return r
+}
+
+// healthcheck returns 0 when GET /healthz on the local listener answers 200.
+func healthcheck() int {
+	addr := os.Getenv("HTTP_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+	if strings.HasPrefix(addr, ":") {
+		addr = "127.0.0.1" + addr
+	}
+	client := http.Client{Timeout: 3 * time.Second}
+	// addr comes from HTTP_ADDR in the container environment, not from a request.
+	resp, err := client.Get("http://" + addr + "/healthz") //nolint:gosec,noctx // fixed local URL, one-shot CLI call
+	if err != nil {
+		return 1
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 1
+	}
+	return 0
 }
 
 func setupLogger(level string) {

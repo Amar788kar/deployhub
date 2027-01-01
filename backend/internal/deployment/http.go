@@ -150,7 +150,7 @@ func (h *Handler) LogsWebSocket(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return // Accept already wrote the HTTP error.
 	}
-	defer conn.CloseNow()
+	defer func() { _ = conn.CloseNow() }()
 	ctx := conn.CloseRead(r.Context())
 
 	send := func(ev Event) error {
@@ -167,7 +167,7 @@ func (h *Handler) LogsWebSocket(w http.ResponseWriter, r *http.Request) {
 	for {
 		page, err := h.store.ListLogs(ctx, id, last, 1000)
 		if err != nil {
-			conn.Close(websocket.StatusInternalError, "could not read logs")
+			_ = conn.Close(websocket.StatusInternalError, "could not read logs")
 			return
 		}
 		for i := range page {
@@ -187,7 +187,7 @@ func (h *Handler) LogsWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 	if d.Status != StatusQueued && d.Status != StatusBuilding {
 		_ = send(Event{Type: EventStatus, Status: d.Status, Deployment: &d, Final: true})
-		conn.Close(websocket.StatusNormalClosure, "deployment finished")
+		_ = conn.Close(websocket.StatusNormalClosure, "deployment finished")
 		return
 	}
 	if err := send(Event{Type: EventStatus, Status: d.Status, Deployment: &d}); err != nil {
@@ -210,7 +210,7 @@ func (h *Handler) LogsWebSocket(w http.ResponseWriter, r *http.Request) {
 		case ev, open := <-events:
 			if !open {
 				// Too slow: the client reconnects with ?after=<last id>.
-				conn.Close(websocket.StatusTryAgainLater, "client too slow, reconnect")
+				_ = conn.Close(websocket.StatusTryAgainLater, "client too slow, reconnect")
 				return
 			}
 			if ev.Type == EventLog && ev.Log.ID <= last {
@@ -223,7 +223,7 @@ func (h *Handler) LogsWebSocket(w http.ResponseWriter, r *http.Request) {
 				last = ev.Log.ID
 			}
 			if ev.Final {
-				conn.Close(websocket.StatusNormalClosure, "deployment finished")
+				_ = conn.Close(websocket.StatusNormalClosure, "deployment finished")
 				return
 			}
 		}

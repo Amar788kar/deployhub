@@ -23,7 +23,12 @@ export function toUiError(err: unknown): UiError {
   if (err instanceof HttpErrorResponse) {
     if (isApiError(err.error)) {
       const e = err.error.error;
-      return { status: err.status, code: e.code, message: capitalize(e.message), fields: e.fields ?? {} };
+      return {
+        status: err.status,
+        code: e.code,
+        message: capitalize(e.message),
+        fields: e.fields ?? {},
+      };
     }
     if (err.status === 0) {
       return {
@@ -33,7 +38,12 @@ export function toUiError(err: unknown): UiError {
         fields: {},
       };
     }
-    return { status: err.status, code: 'http', message: `L'API a répondu ${err.status}. Réessayez dans un instant.`, fields: {} };
+    return {
+      status: err.status,
+      code: 'http',
+      message: `L'API a répondu ${err.status}. Réessayez dans un instant.`,
+      fields: {},
+    };
   }
   const message = err instanceof Error ? err.message : String(err);
   return { status: -1, code: 'unknown', message: capitalize(message), fields: {} };

@@ -113,7 +113,8 @@ export class LogStream {
       const log = ev.log;
       if (log.id <= this.lastId()) return;
       this.lines.update((ls) => {
-        const next = ls.length >= this.maxLines ? ls.slice(ls.length - this.maxLines + 1) : ls.slice();
+        const next =
+          ls.length >= this.maxLines ? ls.slice(ls.length - this.maxLines + 1) : ls.slice();
         next.push(log);
         return next;
       });

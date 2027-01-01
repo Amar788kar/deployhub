@@ -42,8 +42,12 @@ import { UiError } from '../core/errors';
     }
   `,
   styles: `
-    :host { display: block; }
-    .skeleton { padding-top: var(--s-2); }
+    :host {
+      display: block;
+    }
+    .skeleton {
+      padding-top: var(--s-2);
+    }
     .row {
       height: 44px;
       border-top: 1px solid var(--line);
@@ -60,7 +64,11 @@ import { UiError } from '../core/errors';
       background: var(--surface-3);
       animation: breathe 1.4s ease-in-out infinite;
     }
-    @keyframes breathe { 50% { opacity: 0.45; } }
+    @keyframes breathe {
+      50% {
+        opacity: 0.45;
+      }
+    }
     .box {
       display: flex;
       gap: var(--s-3);
@@ -71,23 +79,34 @@ import { UiError } from '../core/errors';
       margin-top: var(--s-3);
       border-radius: var(--r-md);
       background: color-mix(in oklch, var(--st-failed) 9%, transparent);
-      .icon { color: var(--st-failed); font-size: 22px; }
-      div { flex: 1; }
-      p { margin: 0; }
+      .icon {
+        color: var(--st-failed);
+        font-size: 22px;
+      }
+      div {
+        flex: 1;
+      }
+      p {
+        margin: 0;
+      }
     }
     .empty {
       flex-direction: column;
       align-items: flex-start;
       padding: var(--s-7) 0;
       max-width: 52ch;
-      p { margin: 0; }
+      p {
+        margin: 0;
+      }
     }
     .glyph {
       font-size: 28px;
       color: var(--text-3);
       margin-bottom: var(--s-2);
     }
-    .title { font-weight: 600; }
+    .title {
+      font-weight: 600;
+    }
   `,
 })
 export class StateView {

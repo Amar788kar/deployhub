@@ -48,7 +48,9 @@ export class Api {
 
   logs(deploymentId: number, after = 0, limit = 1000): Observable<DeploymentLog[]> {
     const params = new HttpParams().set('after', after).set('limit', limit);
-    return this.http.get<DeploymentLog[]>(`${API_BASE}/deployments/${deploymentId}/logs`, { params });
+    return this.http.get<DeploymentLog[]>(`${API_BASE}/deployments/${deploymentId}/logs`, {
+      params,
+    });
   }
 
   /**
@@ -59,7 +61,11 @@ export class Api {
     return this.listProjects().pipe(
       switchMap((projects) =>
         projects.length
-          ? forkJoin(projects.map((p) => this.listDeployments(p.id, recent).pipe(map((ds) => summarize(p, ds)))))
+          ? forkJoin(
+              projects.map((p) =>
+                this.listDeployments(p.id, recent).pipe(map((ds) => summarize(p, ds))),
+              ),
+            )
           : of([]),
       ),
     );

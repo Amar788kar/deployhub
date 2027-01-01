@@ -1,7 +1,20 @@
 import { Icon } from '../shared/icon';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
@@ -18,7 +31,16 @@ import { StateView } from '../shared/state-view';
 /** Create (/projects/new) and edit (/projects/:id/edit) a project. */
 @Component({
   selector: 'dh-project-form',
-  imports: [Icon, ReactiveFormsModule, RouterLink, MatFormFieldModule, MatInput, MatButton, MatProgressSpinner, StateView],
+  imports: [
+    Icon,
+    ReactiveFormsModule,
+    RouterLink,
+    MatFormFieldModule,
+    MatInput,
+    MatButton,
+    MatProgressSpinner,
+    StateView,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page narrow">
@@ -34,7 +56,12 @@ import { StateView } from '../shared/state-view';
       </header>
 
       @if (editing() && existing.error()) {
-        <dh-state kind="error" [error]="loadError()" title="Projet introuvable ou indisponible" (retry)="existing.reload()" />
+        <dh-state
+          kind="error"
+          [error]="loadError()"
+          title="Projet introuvable ou indisponible"
+          (retry)="existing.reload()"
+        />
       } @else if (editing() && !existing.hasValue()) {
         <dh-state kind="loading" [rows]="4" />
       } @else {
@@ -42,10 +69,19 @@ import { StateView } from '../shared/state-view';
           <div class="field">
             <div class="help">
               <label for="f-name">Nom</label>
-              <p class="faint">Minuscules, chiffres et tirets. Sert à nommer l'image et le conteneur.</p>
+              <p class="faint">
+                Minuscules, chiffres et tirets. Sert à nommer l'image et le conteneur.
+              </p>
             </div>
             <mat-form-field appearance="outline">
-              <input id="f-name" matInput formControlName="name" autocomplete="off" spellcheck="false" placeholder="api-catalogue" />
+              <input
+                id="f-name"
+                matInput
+                formControlName="name"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="api-catalogue"
+              />
               @if (fieldError('name'); as msg) {
                 <mat-error>{{ msg }}</mat-error>
               }
@@ -76,19 +112,36 @@ import { StateView } from '../shared/state-view';
           <div class="field split">
             <div class="help">
               <label for="f-branch">Branche et port</label>
-              <p class="faint">Branche à déployer, et port sur lequel l'application écoute dans le conteneur.</p>
+              <p class="faint">
+                Branche à déployer, et port sur lequel l'application écoute dans le conteneur.
+              </p>
             </div>
             <div class="pair">
               <mat-form-field appearance="outline">
                 <mat-label>Branche</mat-label>
-                <input id="f-branch" matInput class="mono" formControlName="branch" autocomplete="off" spellcheck="false" />
+                <input
+                  id="f-branch"
+                  matInput
+                  class="mono"
+                  formControlName="branch"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
                 @if (fieldError('branch'); as msg) {
                   <mat-error>{{ msg }}</mat-error>
                 }
               </mat-form-field>
               <mat-form-field appearance="outline">
                 <mat-label>Port</mat-label>
-                <input matInput class="mono" type="number" inputmode="numeric" min="1" max="65535" formControlName="container_port" />
+                <input
+                  matInput
+                  class="mono"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  max="65535"
+                  formControlName="container_port"
+                />
                 @if (fieldError('container_port'); as msg) {
                   <mat-error>{{ msg }}</mat-error>
                 }
@@ -104,7 +157,12 @@ import { StateView } from '../shared/state-view';
             <a matButton [routerLink]="editing() ? ['/projects', id()] : ['/']">Annuler</a>
             <button matButton="filled" type="submit" class="press" [disabled]="pending()">
               @if (pending()) {
-                <mat-progress-spinner mode="indeterminate" diameter="16" strokeWidth="2" aria-label="Enregistrement" />
+                <mat-progress-spinner
+                  mode="indeterminate"
+                  diameter="16"
+                  strokeWidth="2"
+                  aria-label="Enregistrement"
+                />
               }
               {{ editing() ? 'Enregistrer' : 'Créer le projet' }}
             </button>
@@ -117,17 +175,28 @@ import { StateView } from '../shared/state-view';
     </div>
   `,
   styles: `
-    .narrow { width: min(860px, 100%); }
+    .narrow {
+      width: min(860px, 100%);
+    }
     .crumbs {
       display: flex;
       gap: var(--s-2);
       margin-bottom: var(--s-2);
       font-size: 13px;
       color: var(--text-3);
-      a { color: var(--text-2); text-decoration: none; }
-      a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+      a {
+        color: var(--text-2);
+        text-decoration: none;
+      }
+      a:hover {
+        color: var(--text);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
     }
-    form { border-top: 1px solid var(--line); }
+    form {
+      border-top: 1px solid var(--line);
+    }
     .field {
       display: grid;
       grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
@@ -135,19 +204,40 @@ import { StateView } from '../shared/state-view';
       padding: var(--s-5) 0 var(--s-3);
       border-bottom: 1px solid var(--line);
     }
-    label { font-weight: 600; }
-    .help p { margin: var(--s-1) 0 0; font-size: 13px; max-width: 34ch; }
-    mat-form-field { width: 100%; }
-    .pair { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: var(--s-3); }
+    label {
+      font-weight: 600;
+    }
+    .help p {
+      margin: var(--s-1) 0 0;
+      font-size: 13px;
+      max-width: 34ch;
+    }
+    mat-form-field {
+      width: 100%;
+    }
+    .pair {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 140px;
+      gap: var(--s-3);
+    }
     .actions {
       display: flex;
       justify-content: flex-end;
       gap: var(--s-2);
       padding-top: var(--s-5);
-      button { min-width: 148px; }
-      mat-progress-spinner { margin-right: var(--s-2); --mat-progress-spinner-active-indicator-color: currentColor; }
+      button {
+        min-width: 148px;
+      }
+      mat-progress-spinner {
+        margin-right: var(--s-2);
+        --mat-progress-spinner-active-indicator-color: currentColor;
+      }
     }
-    .note { text-align: right; font-size: 13px; margin: var(--s-3) 0 0; }
+    .note {
+      text-align: right;
+      font-size: 13px;
+      margin: var(--s-3) 0 0;
+    }
     .error {
       display: flex;
       gap: var(--s-2);
@@ -159,10 +249,20 @@ import { StateView } from '../shared/state-view';
       color: color-mix(in oklch, var(--st-failed) 80%, var(--text));
     }
     @media (max-width: 720px) {
-      .field { grid-template-columns: 1fr; gap: var(--s-2); }
-      .help p { max-width: none; }
-      .actions { justify-content: flex-start; flex-direction: row-reverse; }
-      .note { text-align: left; }
+      .field {
+        grid-template-columns: 1fr;
+        gap: var(--s-2);
+      }
+      .help p {
+        max-width: none;
+      }
+      .actions {
+        justify-content: flex-start;
+        flex-direction: row-reverse;
+      }
+      .note {
+        text-align: left;
+      }
     }
   `,
 })
@@ -180,7 +280,9 @@ export class ProjectFormPage {
     params: () => this.id(),
     stream: ({ params }) => (params ? this.api.getProject(Number(params)) : of(undefined)),
   });
-  protected readonly loadError = computed(() => (this.existing.error() ? toUiError(this.existing.error()) : null));
+  protected readonly loadError = computed(() =>
+    this.existing.error() ? toUiError(this.existing.error()) : null,
+  );
 
   protected readonly form = this.fb.group({
     name: ['', [Validators.required, projectName]],
@@ -198,7 +300,12 @@ export class ProjectFormPage {
     effect(() => {
       const p = this.existing.value();
       if (p) {
-        this.form.reset({ name: p.name, repo_url: p.repo_url, branch: p.branch, container_port: p.container_port });
+        this.form.reset({
+          name: p.name,
+          repo_url: p.repo_url,
+          branch: p.branch,
+          container_port: p.container_port,
+        });
       }
     });
     // A server message for a field goes away as soon as that field is edited.
@@ -219,7 +326,8 @@ export class ProjectFormPage {
     if (c.hasError('server')) return c.getError('server') as string;
     if (c.hasError('required')) return 'Champ obligatoire.';
     const messages: Record<string, string> = {
-      projectName: '1 à 63 caractères : minuscules, chiffres ou tirets, sans tiret au début ni à la fin.',
+      projectName:
+        '1 à 63 caractères : minuscules, chiffres ou tirets, sans tiret au début ni à la fin.',
       githubRepo: 'Format attendu : https://github.com/<propriétaire>/<dépôt>',
       gitBranch: 'Nom de branche invalide.',
       min: 'Entre 1 et 65535.',

@@ -1,0 +1,4 @@
+src/app/shared/icons.generated.ts
+dist
+.angular
+node_modules

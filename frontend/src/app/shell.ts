@@ -7,7 +7,11 @@ import { AuthService } from './core/auth';
 import { ThemeChoice, ThemeService } from './core/theme';
 import { IconName } from './shared/icons.generated';
 
-const THEME_ICON: Record<ThemeChoice, IconName> = { dark: 'dark_mode', light: 'light_mode', system: 'contrast' };
+const THEME_ICON: Record<ThemeChoice, IconName> = {
+  dark: 'dark_mode',
+  light: 'light_mode',
+  system: 'contrast',
+};
 
 /** Top bar + content column for every signed-in page. */
 @Component({
@@ -23,10 +27,22 @@ const THEME_ICON: Record<ThemeChoice, IconName> = { dark: 'dark_mode', light: 'l
       </a>
       <span class="env mono" title="Instance auto-hébergée">self-hosted</span>
       <span class="spacer"></span>
-      <button matIconButton type="button" (click)="theme.cycle()" [matTooltip]="themeLabel()" [attr.aria-label]="themeLabel()">
+      <button
+        matIconButton
+        type="button"
+        (click)="theme.cycle()"
+        [matTooltip]="themeLabel()"
+        [attr.aria-label]="themeLabel()"
+      >
         <dh-icon [name]="themeIcon()" />
       </button>
-      <button matIconButton type="button" (click)="auth.logout()" matTooltip="Se déconnecter" aria-label="Se déconnecter">
+      <button
+        matIconButton
+        type="button"
+        (click)="auth.logout()"
+        matTooltip="Se déconnecter"
+        aria-label="Se déconnecter"
+      >
         <dh-icon name="logout" />
       </button>
     </header>
@@ -35,7 +51,10 @@ const THEME_ICON: Record<ThemeChoice, IconName> = { dark: 'dark_mode', light: 'l
     </main>
   `,
   styles: `
-    :host { display: block; min-height: 100%; }
+    :host {
+      display: block;
+      min-height: 100%;
+    }
     .bar {
       position: sticky;
       top: 0;
@@ -80,11 +99,19 @@ const THEME_ICON: Record<ThemeChoice, IconName> = { dark: 'dark_mode', light: 'l
       color: var(--text-3);
       font-size: 11px;
     }
-    .spacer { flex: 1; }
-    main { outline: none; }
+    .spacer {
+      flex: 1;
+    }
+    main {
+      outline: none;
+    }
     @media (max-width: 520px) {
-      .bar { padding-left: var(--s-4); }
-      .env { display: none; }
+      .bar {
+        padding-left: var(--s-4);
+      }
+      .env {
+        display: none;
+      }
     }
   `,
 })

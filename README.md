@@ -6,6 +6,7 @@
 
 Elle clone un dépôt GitHub, construit son image Docker, lance le conteneur et affiche les logs en direct.
 
+<a href="https://github.com/Amar788kar/deployhub/actions/workflows/ci.yml"><img src="https://github.com/Amar788kar/deployhub/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
 <img src="https://img.shields.io/badge/Go-1.27-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go" />
 <img src="https://img.shields.io/badge/Chi-v5-00ADD8?style=for-the-badge" alt="Chi" />
 <img src="https://img.shields.io/badge/PostgreSQL-18-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
@@ -30,7 +31,7 @@ Elle clone un dépôt GitHub, construit son image Docker, lance le conteneur et 
 | 1 | API Go : auth JWT, CRUD des projets, migrations, Docker Compose | fait |
 | 2 | Moteur de déploiement : clone, build, run, sonde, logs WebSocket, rollback, reprise | fait |
 | 3 | Interface Angular : connexion, tableau de bord, projets, déploiement, rollback, logs en direct | fait |
-| 4 | Webhook GitHub, Dockerfiles de prod, CI/CD GitHub Actions | à venir |
+| 4 | Webhook GitHub signé, images de production, `docker-compose.prod.yml`, CI/CD GitHub Actions (Trivy, GHCR) | fait |
 | 5 | Prometheus, Grafana, test de bout en bout, revue de sécurité, démo | à venir |
 
 ## Démarrage rapide
@@ -97,6 +98,7 @@ deployhub/
 │       │   ├── docker.go       implémentation avec le SDK officiel github.com/moby/moby/client
 │       │   └── source.go       clone go-git, contexte tar, sonde HTTP
 │       ├── database/           pool pgx et migrations SQL versionnées embarquées
+│       ├── webhook/            POST /webhooks/github : HMAC, filtre push et branche, dédoublonnage
 │       ├── config/             variables d'environnement
 │       └── httpx/              erreurs JSON uniformes, logs slog
 ├── frontend/                   application Angular 22 (standalone, signals, TypeScript strict)
@@ -105,9 +107,13 @@ deployhub/
 │   ├── src/app/shared/         badge de statut, états vide/chargement/erreur, dialogue, icônes
 │   ├── proxy.conf.json         proxy de dev /api -> 127.0.0.1:8080 (WebSocket incluse)
 │   └── DESIGN.md               direction visuelle, tokens, règles
-├── deploy/                     fichiers de production (jour 4)
+│   ├── Dockerfile              build Node puis Nginx non root (port 8080), healthcheck
+│   └── nginx/                  SPA, proxy /api (WebSocket comprise), en-têtes de sécurité, logs sans query string
+├── .github/workflows/ci.yml    lint, tests, build ; sur main : images, Trivy, GHCR
 ├── docs/screenshots/           captures de l'interface
-├── docker-compose.yml
+├── scripts/                    gen-env.sh (secrets), webhook-test.sh (push signé en local)
+├── docker-compose.yml          développement (API publiée sur 127.0.0.1:8080)
+├── docker-compose.prod.yml     production (images GHCR, seul le frontend publie un port)
 ├── .env.example
 └── Makefile
 ```
@@ -157,9 +163,8 @@ Détails techniques :
 - **Tests** : Vitest (`make test-front`) pour le flux WebSocket (reconnexion, doublons, fin), les validateurs,
   l'interceptor, le guard et les formats de date.
 
-En production, l'interface (`make front-build`, fichiers statiques dans `frontend/dist/frontend/browser`) doit être
-servie par un reverse proxy qui transmet `/api/` à l'API en retirant le préfixe, WebSocket comprises, sur la même origine.
-Sinon, ajoutez l'origine de l'interface à `ALLOWED_ORIGINS`. Les fichiers de production arrivent au jour 4.
+En production, l'image `deployhub-frontend` sert l'interface avec Nginx et transmet `/api/` à l'API en retirant le
+préfixe, WebSocket comprises, sur la même origine (voir [Production](#production)).
 
 ## Configuration
 
@@ -171,6 +176,7 @@ Sinon, ajoutez l'origine de l'interface à `ALLOWED_ORIGINS`. Les fichiers de pr
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | (vides) | Compte admin créé ou mis à jour au démarrage. Mot de passe de 12 caractères minimum |
 | `HTTP_ADDR` | `:8080` | Adresse d'écoute |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` ou `error` |
+| `GITHUB_WEBHOOK_SECRET` | (vide) | Secret du webhook GitHub, 20 caractères minimum. Vide : `POST /webhooks/github` répond `404` |
 | `ALLOWED_ORIGINS` | (vide) | Autres origines autorisées pour la WebSocket, séparées par des virgules (ex. `localhost:4200`) |
 | `DOCKER_GID` | (requis par Compose) | Groupe du socket Docker (`stat -c %g /var/run/docker.sock`), rempli par `make env` |
 | `DEPLOY_WORKERS` | `2` | Taille du pool de workers (1 à 32) |
@@ -186,7 +192,8 @@ Sinon, ajoutez l'origine de l'interface à `ALLOWED_ORIGINS`. Les fichiers de pr
 
 ## API
 
-Toutes les routes sauf `/healthz` et `/auth/login` demandent `Authorization: Bearer <token>`.
+Toutes les routes sauf `/healthz`, `/auth/login` et `/webhooks/github` demandent `Authorization: Bearer <token>`.
+Le webhook est authentifié par sa signature HMAC.
 
 | Méthode | Route | Réponse |
 | --- | --- | --- |
@@ -203,6 +210,7 @@ Toutes les routes sauf `/healthz` et `/auth/login` demandent `Authorization: Bea
 | GET | `/deployments/{id}/logs?after=0&limit=1000` | `200 [Log]` |
 | POST | `/deployments/{id}/rollback` | `202 Deployment`. `409` si c'est déjà le déploiement actif, `422` si l'image n'existe plus ou si le déploiement n'a jamais tourné |
 | GET (WebSocket) | `/deployments/{id}/logs/ws?after=0` | flux d'événements, voir ci-dessous |
+| POST | `/webhooks/github` | voir [Webhook GitHub](#webhook-github) |
 
 Un projet : `name` (minuscules, chiffres, `-`), `repo_url` (`https://github.com/<owner>/<repo>` uniquement),
 `branch` (`main` par défaut, noms dangereux refusés) et `container_port` (1 à 65535).
@@ -262,13 +270,116 @@ curl -s "$B/deployments/$D/logs?after=0" -H "$H" | jq -r '.[].line'
 curl -s -X POST $B/deployments/<ancien_id>/rollback -H "$H"
 ```
 
+## Webhook GitHub
+
+Un `git push` sur la branche suivie par un projet lance son déploiement.
+
+Fonctionnement de `POST /webhooks/github` (`backend/internal/webhook`) :
+
+1. Le corps est lu (5 Mo maximum), puis `X-Hub-Signature-256` est vérifié **avant tout le reste** :
+   HMAC-SHA256 du corps brut avec `GITHUB_WEBHOOK_SECRET`, comparé en temps constant (`hmac.Equal`). Sinon `401`.
+2. `X-GitHub-Event` : `ping` répond `200 {"status":"pong"}`, tout autre événement que `push` répond `202 ignored`.
+3. Les push de tags et les suppressions de branche sont ignorés (`202 ignored`).
+4. `X-GitHub-Delivery` est enregistré dans `webhook_deliveries` (insertion atomique). Une livraison déjà vue répond
+   `200 {"status":"duplicate"}` sans rien déployer, même si deux copies arrivent en même temps.
+   Les identifiants de plus de 30 jours sont purgés.
+5. Chaque projet dont le dépôt (casse, `.git` et `/` final ignorés) **et** la branche correspondent reçoit un déploiement :
+   `202 {"status":"queued","deployments":[12]}`. Un projet qui a déjà un déploiement en cours est listé dans `skipped`.
+6. Sur une erreur serveur, la livraison est oubliée pour que la relivraison de GitHub puisse réussir.
+
+### Configurer le webhook sur GitHub
+
+1. `GITHUB_WEBHOOK_SECRET` est créé par `make env`. Sur une installation existante : `openssl rand -hex 32`,
+   à ajouter dans `.env`, puis `make up`.
+2. Dans le dépôt déployé : **Settings > Webhooks > Add webhook**.
+   - Payload URL : `https://<votre-hôte>/api/webhooks/github` (derrière le frontend) ou `.../webhooks/github` (API directe).
+   - Content type : `application/json`.
+   - Secret : la valeur de `GITHUB_WEBHOOK_SECRET`.
+   - Événements : **Just the push event**.
+3. GitHub envoie un `ping` : la livraison doit afficher `200`.
+
+GitHub doit pouvoir joindre l'URL. **N'exposez pas DeployHub entier pour autant** : n'ouvrez que ce chemin, par exemple
+avec un reverse proxy ou un tunnel qui ne transmet que `POST /api/webhooks/github`.
+
+### Tester le webhook en local
+
+`scripts/webhook-test.sh` envoie un vrai push signé avec le secret de `.env`, sans rien exposer :
+
+```bash
+make up                                   # API de dev sur 127.0.0.1:8080, avec GITHUB_WEBHOOK_SECRET
+# créez un projet pour Amar788kar/node-render-demo-, branche deployhub (interface ou curl)
+scripts/webhook-test.sh                   # 202 {"status":"queued","deployments":[...]}
+scripts/webhook-test.sh -d mon-id-1       # 202 : premier envoi de cette livraison
+scripts/webhook-test.sh -d mon-id-1       # 200 {"status":"duplicate"}
+scripts/webhook-test.sh -b main           # 202 ignored : aucun projet ne suit cette branche
+scripts/webhook-test.sh -e pull_request   # 202 ignored : seul push est traité
+GITHUB_WEBHOOK_SECRET=faux-secret-faux-secret scripts/webhook-test.sh   # 401
+# stack de production : -u http://127.0.0.1:8080/api/webhooks/github
+```
+
+Options : `-u` URL, `-r owner/repo`, `-b` branche, `-d` identifiant de livraison, `-e` événement. Le secret passe par
+l'environnement, jamais par la ligne de commande.
+
+## Production
+
+### Images
+
+| Image | Base | Utilisateur | Healthcheck |
+| --- | --- | --- | --- |
+| `ghcr.io/amar788kar/deployhub-api:<sha>` | `gcr.io/distroless/static-debian13:nonroot` (pas de shell) | `nonroot` (65532) | `/api healthcheck` appelle `GET /healthz` |
+| `ghcr.io/amar788kar/deployhub-frontend:<sha>` | `nginxinc/nginx-unprivileged:1.31-alpine` | `nginx` (101), port 8080 | `wget` sur `/healthz` |
+
+Les deux Dockerfiles sont multi-stage (build Go ou Node, puis image minimale). Le frontend applique `apk upgrade`
+et vérifie sa configuration avec `nginx -t` pendant le build.
+
+### docker-compose.prod.yml
+
+```bash
+make env                                  # ou complétez .env à la main
+# DEPLOYHUB_TAG=<sha d'un commit de main publié par la CI> dans .env
+docker login ghcr.io                      # seulement si les paquets GHCR sont privés
+make prod-up                              # http://127.0.0.1:8080
+make prod-down
+```
+
+Pour tester sans GHCR : `make images`, puis `DEPLOYHUB_TAG=local make prod-up`.
+
+- **PostgreSQL n'est pas exposé** : aucun port publié, et il est seul sur le réseau `db`, marqué `internal`
+  (pas d'accès sortant). Ses données sont dans le volume `pgdata`.
+- **L'API n'a pas de port publié** non plus : on la joint par le proxy `/api/` du frontend.
+- Seul le frontend publie un port, sur `DEPLOYHUB_BIND:DEPLOYHUB_PORT` (`127.0.0.1:8080` par défaut).
+- `restart: unless-stopped`, healthchecks et `depends_on: service_healthy` (PostgreSQL, puis API, puis frontend).
+- API et frontend : système de fichiers en lecture seule (`/tmp` en tmpfs), `cap_drop: ALL`, `no-new-privileges`.
+- Logs Docker limités à 5 fichiers de 10 Mo par service.
+- Un seul DeployHub par hôte Docker : au démarrage, l'API supprime les conteneurs `io.deployhub.managed` qu'elle ne
+  connaît pas. Ne lancez pas la stack de dev et celle de prod en même temps.
+
+## CI/CD
+
+`.github/workflows/ci.yml` :
+
+| Déclencheur | Jobs |
+| --- | --- |
+| Pull request et push sur `main` | **backend** : `gofmt`, `go vet`, golangci-lint v2.16.0, `go test -race` ; **frontend** : `npm ci`, Prettier et vérification des types, Vitest, build de production |
+| Push sur `main` seulement, si les deux jobs passent | **images** (api et frontend) : build, scan Trivy, push sur GHCR avec le SHA complet du commit comme tag |
+
+- Permissions minimales : `contents: read` pour tout le workflow. Seul le job `images` a en plus `packages: write`.
+- Toutes les actions sont épinglées par SHA de commit (version en commentaire), et `actions/checkout` ne garde pas
+  le token (`persist-credentials: false`).
+- Caches : modules Go (`actions/setup-go`), npm (`actions/setup-node`), couches Docker (`type=gha`).
+- Trivy v0.77.0 fait échouer le job sur toute vulnérabilité `HIGH` ou `CRITICAL` qui a un correctif. Rien n'est
+  publié dans ce cas.
+- Aucun secret à créer pour la CI : la publication utilise le `GITHUB_TOKEN` fourni par GitHub.
+
+`make lint` lance le même golangci-lint (via Docker) et le lint du frontend en local.
+
 ## Base de données
 
 Les migrations sont dans `backend/internal/database/migrations/NNNN_nom.up.sql`. Elles sont embarquées dans le binaire
 et appliquées au démarrage, chacune dans sa transaction, sous un verrou consultatif PostgreSQL.
 Les versions appliquées sont listées dans `schema_migrations`.
 
-Tables : `users`, `projects`, `deployments`, `deployment_logs`. Deux index uniques partiels garantissent
+Tables : `users`, `projects`, `deployments`, `deployment_logs`, `webhook_deliveries`. Deux index uniques partiels garantissent
 au plus un déploiement actif (`queued` ou `building`) et au plus un `running` par projet.
 Les workers prennent le plus ancien `queued` avec `FOR UPDATE SKIP LOCKED`.
 
@@ -302,6 +413,13 @@ il peut lancer un conteneur privilégié, monter `/` ou lire tous les autres con
 - JWT HS256 uniquement, avec émetteur et expiration obligatoires. `alg: none` et les autres algorithmes sont refusés.
 - Corps JSON limités à 1 Mo, champs inconnus refusés. Les erreurs 500 ne renvoient aucun détail interne.
 - La WebSocket vérifie l'origine (`ALLOWED_ORIGINS` pour en ajouter).
+- Webhook : signature HMAC-SHA256 vérifiée en temps constant avant de lire le contenu, corps limité à 5 Mo,
+  livraisons dédoublonnées, route désactivée (404) sans secret.
+- L'API n'utilise pas `middleware.RealIP` de Chi, qui fait confiance aux en-têtes `X-Forwarded-For` envoyés par le client.
+- Nginx : CSP stricte (`script-src 'self'`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, pas de version
+  affichée. Les logs d'accès n'enregistrent jamais la query string (la WebSocket y porte `access_token`), et les erreurs
+  Nginx sous `/api/` ne sont pas journalisées pour la même raison.
+- Images : utilisateurs non root, scannées par Trivy avant publication.
 
 ## Limites connues
 
@@ -311,6 +429,9 @@ il peut lancer un conteneur privilégié, monter `/` ou lire tous les autres con
 - Seuls les dépôts GitHub publics sont supportés (pas de token de clone).
 - La sonde considère l'app prête dès qu'elle répond en HTTP avec un code inférieur à 500 sur `/`.
 - Le port hôte est choisi par Docker : il change à chaque déploiement.
+- Un seul secret de webhook pour tous les projets. Un push reçu pendant qu'un déploiement du même projet est en cours
+  n'en crée pas un second : un déploiement `queued` clonera la dernière version, mais un déploiement `building` garde
+  le commit qu'il a déjà cloné.
 - `GET /projects` ne renvoie pas le dernier déploiement de chaque projet : le tableau de bord fait une requête
   `GET /projects/{id}/deployments` par projet. C'est suffisant pour quelques dizaines de projets. Un champ agrégé
   dans l'API éviterait ces appels, il n'a pas été ajouté.
